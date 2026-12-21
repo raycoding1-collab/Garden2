@@ -46,9 +46,10 @@ TREES = [(0.5, 0.34, 40, 1.0), (0.30, 0.075, 24, 1.0), (0.13, 0.0095, 60, 1.0)]
 def species_lods():
     """[near, mid, far] -> species -> variants"""
     out = []
-    for t, tt in zip(TIERS, TREES):
+    for t, tt, tp in zip(TIERS, TREES, (1.0, 0.45, 0.2)):
         with lod(*t):
             L = plants.library()
+        with lod(tp, 1.0):
             L["person"] = landscape.people_library()
         with lod(*tt):
             L["tree"] = plants.library(only="tree")["tree"]
@@ -84,6 +85,21 @@ def triangles(m):
     return np.concatenate([f[:, [0, 1, 2]], f[q][:, [0, 2, 3]]]), mt
 
 
+def chunks(v, tri, limit=65000):
+    """Split a triangle list into compact clusters of at most `limit` vertices (halving along the longest axis)."""
+    if len(np.unique(tri)) <= limit and len(tri) <= 45000:
+        return [tri]
+    c = v[tri].mean(1)
+    ax = np.ptp(c, axis=0).argmax()
+    s = c[:, ax] <= np.median(c[:, ax])
+    if s.all() or not s.any():
+        s = np.arange(len(tri)) < len(tri) // 2
+    return chunks(v, tri[s], limit) + chunks(v, tri[~s], limit)
+
+
+PART = 16_000_000       # bytes per downloaded file
+
+
 class Pack:
     """manifest + aligned binary blob"""
 
@@ -99,8 +115,11 @@ class Pack:
         return off
 
     def mesh(self, name, v, n, uv, col, idx, bake=None, night=None, **meta):
-        lo, hi = v.min(0), v.max(0)
-        ext = np.maximum(hi - lo, 1e-5)
+        if meta.get("kind") == "static":        # shared grids (1-2 mm around the hall) so neighbouring pieces meet exactly
+            r = np.abs(v).max()
+            lo, ext = (np.array([-60.0, -60.0, -8.0]), np.array([120.0, 120.0, 72.0])) if r < 60 else (np.full(3, -160.0), np.full(3, 320.0)) if r < 160 else (np.full(3, -2400.0), np.full(3, 4800.0))
+        else:
+            lo, ext = v.min(0), np.maximum(np.ptp(v, axis=0), 1e-5)
         ulo, uext = uv.min(0), np.maximum(uv.max(0) - uv.min(0), 1e-5)
         e = dict(name=name, nv=len(v), ni=len(idx) * 3, lo=lo.tolist(), ext=ext.tolist(), ulo=ulo.tolist(), uext=uext.tolist(), **meta)
         e["pos"] = self.add(np.c_[np.round((v - lo) / ext * 65535), np.zeros(len(v))].astype(np.uint16))
@@ -125,8 +144,11 @@ class Pack:
         self.man["instances"].append(e)
 
     def save(self, folder):
-        self.man.update(dayMax=DAY_MAX, nightMax=NIGHT_MAX, bytes=self.n)
-        open(folder + "/rainlight.bin", "wb").write(b"".join(self.b))
+        raw = b"".join(self.b)
+        parts = [raw[i:i + PART] for i in range(0, len(raw), PART)]
+        self.man.update(dayMax=DAY_MAX, nightMax=NIGHT_MAX, bytes=self.n, parts=[len(p) for p in parts])
+        for i, p in enumerate(parts):
+            open(f"{folder}/rainlight-{i}.bin", "wb").write(p)
         json.dump(self.man, open(folder + "/rainlight.json", "w"), separators=(",", ":"))
 
 

@@ -190,8 +190,14 @@ def terrain(h=0.22):
 
 
 # ================================================================= VISITORS
+def _q(n):
+    """segment count at the current level of detail"""
+    return n if LOD["seg"] >= 1 else max(5, int(n * LOD["seg"]))
+
+
 def _loft(c, rx, ry, seg=14, m=0, col=(1, 1, 1), yaw=0.0):
     c = np.asarray(c, float)
+    seg = _q(seg)
     a = np.linspace(0, TAU, seg, endpoint=False)
     x = np.cos(a)[None] * np.asarray(rx)[:, None]
     y = np.sin(a)[None] * np.asarray(ry)[:, None]
@@ -204,7 +210,7 @@ def _shoe(c, sole):
     y = np.array([-0.078, -0.070, -0.045, 0.0, 0.05, 0.10, 0.145, 0.170, 0.178])
     w = np.array([0.012, 0.028, 0.035, 0.036, 0.041, 0.045, 0.040, 0.026, 0.010])
     h = np.array([0.040, 0.066, 0.082, 0.086, 0.070, 0.052, 0.042, 0.034, 0.024])
-    a = np.linspace(0, TAU, 16, endpoint=False)
+    a = np.linspace(0, TAU, _q(16), endpoint=False)
     sq = lambda x, p: np.sign(x) * np.abs(x) ** p
     def shell(wk, lo, hi, p):
         x = wk[:, None] * sq(np.cos(a), p)
@@ -250,15 +256,15 @@ def person(seed, stride=0.0, look=0.0, child=False):
     if skirt:
         zs = np.linspace(1.02, rng.uniform(0.38, 0.62), 8)
         g = np.linspace(0, 1, 8)
-        a = np.linspace(0, TAU, 36, endpoint=False)
+        a = np.linspace(0, TAU, 36 if LOD["seg"] > 0.4 else 14, endpoint=False)
         rrx = 0.150 + 0.13 * g ** 0.8
-        P = np.stack([(rrx[:, None] * (1 + 0.10 * g[:, None] * np.cos(a * 7))) * np.cos(a), (rrx[:, None] * 0.82 * (1 + 0.10 * g[:, None] * np.cos(a * 7))) * np.sin(a), np.broadcast_to(zs[:, None], (8, 36))], -1)
+        P = np.stack([(rrx[:, None] * (1 + 0.10 * g[:, None] * np.cos(a * 7))) * np.cos(a), (rrx[:, None] * 0.82 * (1 + 0.10 * g[:, None] * np.cos(a * 7))) * np.sin(a), np.broadcast_to(zs[:, None], (8, len(a)))], -1)
         out.append(grid(P, close_v=True, m=CL, c=np.array(top if seed % 2 else bot)))
     out.append(tube(np.array([[0, 0, 1.45], [0, 0.012, 1.56]]), 0.048, 12, m=SK, c=skin))
     hc = np.array([0, 0.022 - 0.03 * look, 1.635])
     rh = rotx(np.array(look))
-    out.append(ellipsoid(0.074, 0.092, 0.112, 20, 14, SK, skin).moved(hc, rh))
-    hr = ellipsoid(0.083, 0.099, 0.118, 20, 14, CL, hair)
+    out.append(ellipsoid(0.074, 0.092, 0.112, _q(20), _q(14), SK, skin).moved(hc, rh))
+    hr = ellipsoid(0.083, 0.099, 0.118, _q(20), _q(14), CL, hair)
     kp = ~((hr.v[hr.f[:, 0]][:, 1] > 0.028) & (hr.v[hr.f[:, 0]][:, 2] < 0.062))
     hr.f, hr.m, hr.smooth = hr.f[kp], hr.m[kp], hr.smooth[kp]
     out.append(hr.moved(hc + [0, -0.008, 0.008], rh))
@@ -272,7 +278,7 @@ def person(seed, stride=0.0, look=0.0, child=False):
         else:
             el = sh + np.array([0.045 * sd, 0.27 * np.sin(sw), -0.28 * np.cos(sw)])
             hd = el + np.array([0.0, 0.25 * np.sin(sw + 0.28), -0.25 * np.cos(sw + 0.28)])
-        out.append(ellipsoid(0.052, 0.054, 0.052, 14, 10, CL, top).moved(sh + [-0.006 * sd, 0, -0.004]))
+        out.append(ellipsoid(0.052, 0.054, 0.052, _q(14), _q(10), CL, top).moved(sh + [-0.006 * sd, 0, -0.004]))
         ap = catmull([sh, (sh + el) / 2, el, (el + hd) / 2, hd], 10)
         out.append(tube(ap, np.interp(np.linspace(0, 1, 10), [0, 0.15, 0.5, 1], [0.046, 0.051, 0.041, 0.032]), 10, m=CL, c=top))
         d = nrm(hd - el)

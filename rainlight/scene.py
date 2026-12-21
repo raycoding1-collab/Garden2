@@ -86,18 +86,18 @@ def build(only=None):
     bl.scatter("Rain chandelier", species("drop", [drop]), dp, rotz(rng.uniform(0, TAU, len(dp))), ds, np.zeros(len(dp), int), C["Glass"])
     bl.add(wires, "Rain chandelier wires", mats, C["Suspended gardens"])
     # falling droplets around the cascades
-    n = 5200
+    n = 34000
     P = []
     for (land, wd) in imp:
         k = int(n * wd / 26)
         ph = math.atan2(land[1], land[0])
         tan = np.array([-math.sin(ph), math.cos(ph)])
-        h = 7.5 * rng.uniform(0, 1, k) ** 2.2
-        a = rng.normal(0, 1, (k, 2)) * (0.55 + 0.05 * h)[:, None]
+        h = 5.5 * rng.uniform(0, 1, k) ** 3.2
+        a = rng.normal(0, 1, (k, 2)) * (0.42 + 0.06 * h)[:, None]
         P.append(np.c_[land[0] + tan[0] * rng.uniform(-wd / 1.8, wd / 1.8, k) + a[:, 0], land[1] + tan[1] * rng.uniform(-wd / 1.8, wd / 1.8, k) + a[:, 1], land[2] + h])
     P = np.concatenate(P)
-    streak = ellipsoid(0.006, 0.006, 0.05, 6, 6, MID["white"], (1, 1, 1))
-    bl.scatter("Spray", species("spray", [streak]), P, np.repeat(np.eye(3)[None], len(P), 0), rng.uniform(0.4, 1.5, len(P)), np.zeros(len(P), int), C["Water"])
+    streak = ellipsoid(0.0028, 0.0028, 0.0085, 6, 4, MID["white"], (1, 1, 1))
+    bl.scatter("Spray", species("spray", [streak]), P, np.repeat(np.eye(3)[None], len(P), 0), 0.35 + 1.5 * rng.uniform(0, 1, len(P)) ** 4, np.zeros(len(P), int), C["Water"])
     lc = bpy.context.view_layer.layer_collection.children["RL_Library"]
     lc.exclude = True
     log("instances", sum(len(x[0]) for x in pl.values()), round(time.time() - t0, 1), "s")
