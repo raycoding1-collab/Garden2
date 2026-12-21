@@ -205,7 +205,7 @@ def build():
         n.end(n.mixs(n.math("MULTIPLY", fr, cam), tr, gl))
 
     thin_glass("glass_roof", (0.90, 0.96, 0.95), 0.02, 0.8)
-    thin_glass("glass_rail", (0.90, 0.965, 0.94), 0.0, 0.9)
+    thin_glass("glass_rail", (0.93, 0.975, 0.955), 0.0, 0.20)      # low-iron, anti-reflective
 
     n = new("glass_drop")
     lp = n.n("ShaderNodeLightPath").outputs

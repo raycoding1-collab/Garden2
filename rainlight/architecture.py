@@ -236,7 +236,7 @@ def skywalk():
     t, s, u = path_frames(p)
     for sg in (-1, 1):
         e = p + s * sg * 1.34
-        glass.append(grid(np.stack([e + [0, 0, 0.12], e + [0, 0, 1.16]], 1), m=MID["glass_rail"], smooth=False))
+        glass.append(grid(np.stack([e + [0, 0, 0.12], e + [0, 0, 1.16]], 1), m=MID["glass_rail"]))
         solid.append(tube(e + [0, 0, 1.19], 0.027, 8, m=MID["bronze"]))
         led.append(tube(p + s * sg * 1.40 + u * -0.135, 0.017, 6, m=MID["led_line"]))
         led.append(tube(p + s * sg * 1.24 + u * 0.125, 0.012, 5, m=MID["led_warm"]))
