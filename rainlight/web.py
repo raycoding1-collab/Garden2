@@ -78,7 +78,7 @@ def vertex_normals(m):
     for i in range(3):
         for k in range(3):
             N[:, k] += np.bincount(tri[:, i], n[:, k], len(m.v))
-    N[np.linalg.norm(N, axis=1) < 1e-12] = (0, 0, 1)       # points on zero-area pole triangles
+    N[np.linalg.norm(N, axis=1) < 1e-9] = (0, 0, 1)       # points on zero-area pole triangles
     return nrm(N)
 
 
