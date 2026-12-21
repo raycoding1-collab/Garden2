@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rainlight indoor forest</title>
-<meta name="claude:search" content="Rainlight is an original indoor botanical garden you can walk through in 3D. Move between viewpoints, look around, fly freely, switch from daylight to blue hour, and open a gallery of 4K path-traced renders. Full-screen architectural visualization of a glass-roofed forest atrium with waterfalls, terraces and a spiral skywalk.">
+<meta name="claude:search" content="Rainlight is an original indoor botanical garden you can walk through in 3D. Move between viewpoints, look around, fly freely and switch from daylight to blue hour. Full-screen architectural visualization of a glass-roofed forest atrium with waterfalls, terraces and a spiral skywalk.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&display=swap">
@@ -90,6 +90,22 @@ figcaption{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:baseline;color:v
   <div class="top"><h2>4K renders</h2><p>Select a picture to see it at full size.</p><div><button class="p" aria-label="Previous render">Previous</button><button class="n" aria-label="Next render">Next</button><button class="x">Close</button></div></div>
   <div id="track"><!--RENDERS--></div>
 </dialog>
-<script type="module" src="app.js"></script>
+<script>
+{ // gallery and fallback: these work even where the 3D view cannot
+  const $ = s => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  $('#gal').addEventListener('click', () => $('#gallery').showModal()); $('#gallery .x').addEventListener('click', () => $('#gallery').close());
+  const tr = $('#track'); $('#gal').hidden = !tr.children.length; for (const [q, d] of [['.p', -1], ['.n', 1]]) $('#gallery ' + q).addEventListener('click', () => tr.scrollBy({ left: d * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }));
+  tr.addEventListener('click', e => {     // toggle 1:1 pixels, centred on the spot that was clicked
+    const b = e.target.closest('figure button'); if (!b) return; const im = b.firstElementChild, r = im.getBoundingClientRect(), on = b.getAttribute('aria-pressed') !== 'true';
+    const fx = e.detail ? (e.clientX - r.left) / r.width : .5, fy = e.detail ? (e.clientY - r.top) / r.height : .5, k = Math.min(devicePixelRatio || 1, 2);
+    b.setAttribute('aria-pressed', on); im.style.width = on ? im.naturalWidth / k + 'px' : ''; im.style.height = on ? 'auto' : '';
+    if (on) b.scrollTo(fx * im.naturalWidth / k - b.clientWidth / 2, fy * im.naturalHeight / k - b.clientHeight / 2);
+  });
+  $('#gallery').addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }); } });
+  window.noModel = () => { if (document.body.classList.contains('ready')) return; document.body.classList.add('failed'); $('#bar span').textContent = $('#track').children.length ? 'The 3D view could not load here. The 4K renders still work.' : 'The 3D view could not load here.'; };
+  addEventListener('error', () => window.noModel());
+}
+</script>
+<script type="module" src="app.js" onerror="noModel()"></script>
 </body>
 </html>

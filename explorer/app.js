@@ -318,15 +318,6 @@ function ui(man) {
   $('#spots').innerHTML = SPOTS.map((s, i) => `<button data-i="${i}"><i></i><span>${s[0]}</span></button>`).join(''); spotEls = [...document.querySelectorAll('#spots button')];
   $('#spots').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = SPOTS[b.dataset.i]; flyTo(s[3]); $('#card h2').textContent = s[0]; $('#card p').textContent = s[2]; $('#card').hidden = false; });
   $('#card button').addEventListener('click', () => { $('#card').hidden = true; });
-  $('#gal').addEventListener('click', () => $('#gallery').showModal()); $('#gallery .x').addEventListener('click', () => $('#gallery').close());
-  const tr = $('#track'); for (const [q, d] of [['.p', -1], ['.n', 1]]) $('#gallery ' + q).addEventListener('click', () => tr.scrollBy({ left: d * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }));
-  tr.addEventListener('click', e => {     // toggle 1:1 pixels, centred on the spot that was clicked
-    const b = e.target.closest('figure button'); if (!b) return; const im = b.firstElementChild, r = im.getBoundingClientRect(), on = b.getAttribute('aria-pressed') !== 'true';
-    const fx = e.detail ? (e.clientX - r.left) / r.width : .5, fy = e.detail ? (e.clientY - r.top) / r.height : .5, k = Math.min(devicePixelRatio || 1, 2);
-    b.setAttribute('aria-pressed', on); im.style.width = on ? im.naturalWidth / k + 'px' : ''; im.style.height = on ? 'auto' : '';
-    if (on) b.scrollTo(fx * im.naturalWidth / k - b.clientWidth / 2, fy * im.naturalHeight / k - b.clientHeight / 2);
-  });
-  $('#gallery').addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }); } });
 }
 const _p = new V3();
 function placeSpots() {
@@ -387,4 +378,4 @@ async function main() {
   if (shot) { U.uTime.value = 12; step(0); frame(); await new Promise(r => setTimeout(r, 50)); frame(); renderer.getContext().finish(); document.body.classList.add('ready'); placeSpots(); window.__rl = { groups, nav, renderer, stats }; window.__ready = { ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; window.__go = (id, t) => { const v = VIEWS.find(x => x.id === id); nav.pos.set(...v.loc); [nav.yaw, nav.pitch] = look(new V3(...v.loc), new V3(...v.tgt)); nav.lens = v.lens; applyLens(); setMix(t); dirty = true; step(0); frame(); renderer.getContext().finish(); placeSpots(); return renderer.info.render.triangles; }; return; }
   requestAnimationFrame(t => { last.t = t / 1000; loop(t); document.body.classList.add('ready'); });
 }
-main().catch(e => { console.error(e); $('#bar span').textContent = 'The 3D view could not start on this device. The renders below still work.'; document.body.classList.add('failed'); });
+main().catch(e => { console.error(e); window.noModel(); });
