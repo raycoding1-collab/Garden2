@@ -35,11 +35,11 @@ if __name__ == "__main__":
         im = cv2.imread(p)
         h, w = im.shape[:2]
         cv2.imwrite(f"{ROOT}/renders/{name}.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 96, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
-        cv2.imwrite(f"{ROOT}/explorer/img/{name}.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 86, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
-        total += os.path.getsize(f"{ROOT}/explorer/img/{name}.jpg")
+        cv2.imwrite(f"{ROOT}/explorer/img/{name}.webp", im, [cv2.IMWRITE_WEBP_QUALITY, 90])
+        total += os.path.getsize(f"{ROOT}/explorer/img/{name}.webp")
         if not html:
             cv2.imwrite(f"{ROOT}/explorer/img/poster.jpg", cv2.resize(im, (1920, 1080), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 82, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
-        html.append(f'<figure><button aria-pressed="false" aria-label="Zoom {title} to full size"><img src="img/{name}.jpg" width="{w}" height="{h}" loading="lazy" alt="{title}. {text}"></button>'
+        html.append(f'<figure><button aria-pressed="false" aria-label="Zoom {title} to full size"><img src="img/{name}.webp" width="{w}" height="{h}" loading="lazy" alt="{title}. {text}"></button>'
                     f'<figcaption><b>{title}</b><span>{text}</span></figcaption></figure>')
     p = f"{ROOT}/explorer/index.html"
     t = open(p).read()
