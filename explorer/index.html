@@ -58,12 +58,13 @@ footer>*{pointer-events:auto;background:var(--pane);backdrop-filter:blur(14px);b
 body:not(.ready) footer,body:not(.ready) #joy{visibility:hidden}.failed #bar b{display:none}
 dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#07120c;color:var(--ink)}
 dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
-#gallery .top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 12px 24px;gap:8px}#gallery h2{margin:0;font-size:21px;font-weight:600}
+#gallery .top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 12px 24px;gap:8px}#gallery h2{margin:0;font-size:21px;font-weight:600}#gallery .top p{margin:0 auto 0 14px;color:var(--dim)}
 #track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;overscroll-behavior-x:contain}
 figure{flex:0 0 100%;margin:0;scroll-snap-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto;padding:0 24px 18px;gap:12px}
-figure a{display:grid;place-items:center;min-height:0;border-radius:12px}figure img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;background:#0f2118}
+figure button{display:grid;place-items:center;min-height:0;padding:0;border-radius:12px;overflow:hidden;cursor:zoom-in}figure button:hover{background:none}figure img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;background:#0f2118}
+figure button[aria-pressed=true]{display:block;overflow:auto;cursor:zoom-out;scrollbar-width:thin;overscroll-behavior:contain}figure button[aria-pressed=true] img{max-width:none;max-height:none;border-radius:0}
 figcaption{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:baseline;color:var(--dim)}figcaption b{color:var(--ink);font-weight:600;font-size:18px}
-@media(max-width:900px){footer{flex-direction:column-reverse;align-items:stretch;padding:60px 12px 14px;gap:8px}#day{justify-content:space-between}#time{flex:1;max-width:none}header{padding:16px 16px 50px;flex-wrap:wrap;gap:10px}header p{display:none}#card{left:16px;bottom:148px}#hint{bottom:146px;width:max-content;max-width:calc(100vw - 32px)}#bar{left:16px;right:16px;bottom:40px}#spots span{font-size:14px}figure{padding:0 12px 14px}}
+@media(max-width:900px){#gallery .top p{display:none}footer{flex-direction:column-reverse;align-items:stretch;padding:60px 12px 14px;gap:8px}#day{justify-content:space-between}#time{flex:1;max-width:none}header{padding:16px 16px 50px;flex-wrap:wrap;gap:10px}header p{display:none}#card{left:16px;bottom:148px}#hint{bottom:146px;width:max-content;max-width:calc(100vw - 32px)}#bar{left:16px;right:16px;bottom:40px}#spots span{font-size:14px}figure{padding:0 12px 14px}}
 @media(pointer:coarse){#joy{display:block}#hint{left:16px;transform:none;width:auto;max-width:calc(100vw - 156px);text-align:left}#card{width:calc(100vw - 156px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -85,7 +86,7 @@ figcaption{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:baseline;color:v
   <label id="day"><span>Day</span><input id="time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Time of day, from daylight to blue hour"><span>Blue hour</span></label>
 </footer>
 <dialog id="gallery" aria-label="4K renders">
-  <div class="top"><h2>4K renders</h2><div><button class="p" aria-label="Previous render">Previous</button><button class="n" aria-label="Next render">Next</button><button class="x">Close</button></div></div>
+  <div class="top"><h2>4K renders</h2><p>Select a picture to see it at full size.</p><div><button class="p" aria-label="Previous render">Previous</button><button class="n" aria-label="Next render">Next</button><button class="x">Close</button></div></div>
   <div id="track"><!--RENDERS--></div>
 </dialog>
 <script type="module" src="app.js"></script>

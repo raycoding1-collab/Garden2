@@ -39,7 +39,7 @@ if __name__ == "__main__":
         total += os.path.getsize(f"{ROOT}/explorer/img/{name}.jpg")
         if not html:
             cv2.imwrite(f"{ROOT}/explorer/img/poster.jpg", cv2.resize(im, (1920, 1080), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 82, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
-        html.append(f'<figure><a href="img/{name}.jpg" target="_blank" rel="noopener" aria-label="Open {title} at full size"><img src="img/{name}.jpg" width="{w}" height="{h}" loading="lazy" alt="{title}. {text}"></a>'
+        html.append(f'<figure><button aria-pressed="false" aria-label="Zoom {title} to full size"><img src="img/{name}.jpg" width="{w}" height="{h}" loading="lazy" alt="{title}. {text}"></button>'
                     f'<figcaption><b>{title}</b><span>{text}</span></figcaption></figure>')
     p = f"{ROOT}/explorer/index.html"
     t = open(p).read()

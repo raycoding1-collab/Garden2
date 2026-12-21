@@ -320,6 +320,12 @@ function ui(man) {
   $('#card button').addEventListener('click', () => { $('#card').hidden = true; });
   $('#gal').addEventListener('click', () => $('#gallery').showModal()); $('#gallery .x').addEventListener('click', () => $('#gallery').close());
   const tr = $('#track'); for (const [q, d] of [['.p', -1], ['.n', 1]]) $('#gallery ' + q).addEventListener('click', () => tr.scrollBy({ left: d * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }));
+  tr.addEventListener('click', e => {     // toggle 1:1 pixels, centred on the spot that was clicked
+    const b = e.target.closest('figure button'); if (!b) return; const im = b.firstElementChild, r = im.getBoundingClientRect(), on = b.getAttribute('aria-pressed') !== 'true';
+    const fx = e.detail ? (e.clientX - r.left) / r.width : .5, fy = e.detail ? (e.clientY - r.top) / r.height : .5, k = Math.min(devicePixelRatio || 1, 2);
+    b.setAttribute('aria-pressed', on); im.style.width = on ? im.naturalWidth / k + 'px' : ''; im.style.height = on ? 'auto' : '';
+    if (on) b.scrollTo(fx * im.naturalWidth / k - b.clientWidth / 2, fy * im.naturalHeight / k - b.clientHeight / 2);
+  });
   $('#gallery').addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * tr.clientWidth, behavior: calm ? 'auto' : 'smooth' }); } });
 }
 const _p = new V3();
