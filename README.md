@@ -26,9 +26,10 @@ Planting: 21 procedural species in several variants each, about 17,000 individua
 
 - `renders/`: 3840 x 2160 path-traced images, daylight and blue hour
 - `rainlight.blend`: the finished Blender scene (Blender 5.x, Cycles), with eight composed cameras. The collection `Lighting - blue hour` holds the evening rig
+- `rainlight.glb`: a portable copy for any 3D program (6 million triangles, simplified materials, plants stored as shared copies)
 - `explorer/`: the interactive real-time version for the browser
 - `rainlight/`: the generators for geometry, plants, materials, lighting and cameras
-- `build.py`, `render.py`, `sunmap.py`, `post.py`, `export_web.py`, `gallery.py`: the pipeline
+- `build.py`, `render.py`, `sunmap.py`, `post.py`, `export_web.py`, `export_glb.py`, `gallery.py`: the pipeline
 
 ## Run the explorer
 
@@ -51,6 +52,8 @@ python post.py a.exr a.png --view 01_rainlight --shadow sun_shadow.npz         #
 export BLEND=$PWD/rainlight.blend
 for s in orient day night env_day env_night sky_day sky_night; do python export_web.py bake.npz $s; done
 python export_web.py bake.npz pack explorer/data                 # model for the explorer
+python export_glb.py rainlight.glb                                # portable copy
+python gallery.py FOLDER_WITH_PNGS                               # renders/ and the gallery in the explorer
 ```
 
 Cameras: `01_rainlight`, `02_canopy_terrace`, `03_calyx_vortex`, `04_falls`, `05_skywalk`, `06_lotus_water`, `07_crown_level`, `08_exterior`.

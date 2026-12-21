@@ -14,7 +14,12 @@ vec4 nz(vec2 p){ return texture(uNoise, p); }
 float n3(vec3 p){                     // cheap 3D value noise from a 2D tile
   float z = floor(p.z), f = p.z - z; f = f*f*(3.-2.*f);
   vec2 a = p.xy/256. + z*vec2(.1371,.3217), b = p.xy/256. + (z+1.)*vec2(.1371,.3217);
-  return mix(texture(uNoise,a).x, texture(uNoise,b).x, f);
+#ifdef FS                               // explicit gradients: the jump between slices must not pick a blurry mip
+  vec2 gx = dFdx(p.xy)/256., gy = dFdy(p.xy)/256.;
+  return mix(textureGrad(uNoise,a,gx,gy).x, textureGrad(uNoise,b,gx,gy).x, f);
+#else
+  return mix(textureLod(uNoise,a,0.).x, textureLod(uNoise,b,0.).x, f);
+#endif
 }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056,.00583715)))); }
 vec2 eqUV(vec3 d){ return vec2(atan(d.x, d.y)/(2.*PI)+.5, asin(clamp(d.z,-1.,1.))/PI+.5); }
@@ -98,9 +103,9 @@ export const SURF = {
   rock: `
     float w=n3(P*.55); float ly=n3(vec3(w*2.2, 3., P.z*2.6))*.55+n3(vec3(w*5., 9., P.z*7.5))*.45;
     base=mix(vec3(.030),vec3(.085,.078,.068),smoothstep(.26,.44,ly)); base=mix(base,vec3(.17,.15,.125),smoothstep(.44,.58,ly)); base=mix(base,vec3(.27,.235,.19),smoothstep(.58,.76,ly));
-    float fine=n3(P*9.); N=normalize(N+(vec3(n3(P*6.),n3(P*6.+9.),n3(P*6.+17.))-.5)*.55); base*=.65+.7*fine;
+    float fine=n3(P*9.), grit=n3(P*43.), bed=n3(P*vec3(4.,4.,52.)); N=normalize(N+(vec3(n3(P*6.),n3(P*6.+9.),n3(P*6.+17.))-.5)*.55+vec3(grit-.5,n3(P*37.+5.)-.5,(bed-.5)*1.6)*.55); base*=(.65+.7*fine)*(.55+.9*grit)*(.55+.9*bed);
     float mk=smoothstep(.3,.75,N.z)*smoothstep(.40,.56,n3(P*1.3+5.)); mk=max(mk,smoothstep(.56,.68,n3(P*vec3(1.8,1.8,.3)+31.))*.8);
-    base=mix(base,mix(vec3(.022,.060,.010),vec3(.105,.200,.026),n3(P*14.)),mk); base*=1.2; rough=mix(.36+w*.4,.95,mk); spec=mix(.55,.15,mk);`,
+    base=mix(base,mix(vec3(.022,.060,.010),vec3(.105,.200,.026),n3(P*14.))*(.45+1.1*grit),mk); base*=1.2; rough=mix(.42+w*.4,.95,mk); spec=mix(.4,.12,mk);`,
   moss: `float f=n3(P*10.)*.6+n3(P*31.)*.4; base=mix(vec3(.022,.055,.010),vec3(.12,.22,.030),f)*vCol; rough=.95; spec=.1; N=normalize(N+(vec3(n3(P*22.),n3(P*22.+7.),.5)-.5)*.8);`,
   terrain: `float f=n3(P*13.)*.6+n3(P*37.)*.4; base=mix(mix(vec3(.014,.010,.007),vec3(.06,.042,.026),f),mix(vec3(.020,.052,.009),vec3(.110,.205,.027),f),smoothstep(.40,.54,n3(P*.8))); rough=.95; spec=.1;`,
   soil: `base=mix(vec3(.012,.009,.006),vec3(.055,.038,.024),n3(P*12.)); rough=.95; spec=.1;`,
@@ -112,7 +117,7 @@ export const SURF = {
     float room=floor(vUv.x/4.8), r=nz(vec2(room*.171,.13)).x, h=clamp(vUv.y/5.,0.,1.);
     float mull=step(.06,fract(vUv.x/.8)), shelf=step(.10,fract(vUv.y/.62)), goods=mix(.18,1.,smoothstep(.4,.62,nz(vec2(vUv.x*.045,vUv.y*.012)).x));
     base=vec3(.05,.04,.032); rough=.1; spec=1.;
-    emit=mix(vec3(1.,.5,.2),vec3(1.,.68,.4),r)*(.25+.75*r)*(.3+pow(h,2.2))*mull*goods*(.25+.75*shelf)*mix(1.6,3.6,uMix);`,
+    emit=mix(vec3(1.,.5,.2),vec3(1.,.68,.4),r)*(.25+.75*r)*(.3+pow(h,2.2))*mull*goods*(.25+.75*shelf)*mix(1.1,3.6,uMix);`,
   ceiling: `base=vec3(.045,.034,.026); rough=.8; spec=.3;`,
   city: `float fl=step(.3,fract(P.z/3.9)); float r=nz(floor(vec2(dot(P.xy,vec2(.7,.7))/4.,P.z/3.9))*.0913).x; base=mix(vec3(.5,.53,.55),vec3(.24,.3,.34),fl); rough=.35; emit=vec3(1.,.7,.42)*fl*step(.60,r)*uMix*.9;`,
   ground_ext: `base=mix(vec3(.030,.065,.016),vec3(.075,.125,.032),n3(P*.09)); rough=.95; spec=.1;`,
@@ -123,6 +128,7 @@ export const SURF = {
 };
 
 export const FRAG = surf => /* glsl */`
+#define FS
 ${COMMON}
 in vec3 vP, vN, vBake; in vec2 vUv; in vec3 vCol; in float vRnd;
 layout(location=0) out vec4 o;
@@ -165,7 +171,7 @@ void main(){
   if(uReflOn>.5){ vec4 c=uReflMat*vec4(vP+vec3(N.xy*min(far*.25,3.5),0.),1.); vec3 pr=texture(uRefl,c.xy/c.w).rgb; refl=pr; }
   float vis=sunVis(vP+vec3(0.,0.,.05),gl_FragCoord.xy);
   vec3 H=normalize(uSun+V); float s=pow(max(dot(N,H),0.),900.)*60.;
-  vec3 body=mix(vec3(.010,.030,.022),vec3(.012,.055,.055),uMix)*(1.+3.*vis*uSunOn);
+  vec3 body=mix(vec3(.010,.030,.022),vec3(.012,.055,.055),uMix)*(1.+3.*vis*uSunOn)*mix(1.,.4,smoothstep(30.,36.,length(p)));
   body+=vec3(.010,.085,.082)*uMix*(.35+.65*nz(p*.03).x)*smoothstep(36.,30.,length(p));     // lagoon lights
   o=vec4(body*(1.-F)+refl*F+uSunCol*vis*s*F, mix(.86,1.,F));
 }`;
@@ -177,11 +183,12 @@ void main(){
   float d=sqrt(vCol.r), sp=uTime*.34; vec2 u=vUv;
   u.x+=(nz(vec2(u.x*.03,u.y*.012-sp*.25)).x-.5)*.5;
   float a=nz(vec2(u.x*.42,u.y*.016-sp*.42)).x, b=nz(vec2(u.x*2.3,u.y*.045-sp*.62)).y, c=nz(vec2(u.x*1.05,u.y*.13-sp*.95)).z;
-  float k=a*.44+b*.32+c*.26, lo=.65-.21*d, al=smoothstep(lo-.06,lo+.24,k)*clamp(d*1.35,0.,1.);
+  float k=a*.44+b*.32+c*.26, lo=.65-.21*d, al=smoothstep(lo-.08,lo+.30,k);
+  al=max(al,.42*smoothstep(.30,.62,a*.6+c*.4))*clamp(d*1.35,0.,1.);     // thin sheet between the strands
   float vis=sunVis(vP,gl_FragCoord.xy);
-  vec3 light=mix(vec3(.80,.85,.87),vec3(.46,.60,.69),uMix)+uSunCol*vis*.14;
+  vec3 light=mix(vec3(.80,.85,.87),vec3(.40,.51,.58),uMix)+uSunCol*vis*.14;
   vec3 V=normalize(uCam-vP);
-  o=vec4(mix(vec3(.50,.64,.68),vec3(.96),smoothstep(.36,.62,b))*light, al*.86);
+  o=vec4(mix(vec3(.50,.64,.68),vec3(.96),smoothstep(.36,.62,b))*light, al*.80);
 }`;
 
 export const FOAM_FRAG = /* glsl */`
@@ -192,10 +199,14 @@ void main(){ float f=vCol.r; float n=nz(vP.xy*.12+uTime*.02).x*.6+nz(vP.xy*.4-uT
 
 export const GLASS_FRAG = /* glsl */`
 ${COMMON}
-uniform float uTint;
+uniform float uTint; uniform sampler2D uSkyD, uSkyN;
 in vec3 vP, vN, vBake; in vec2 vUv; in vec3 vCol; in float vRnd; layout(location=0) out vec4 o;
 void main(){ vec3 V=normalize(uCam-vP),N=normalize(vN); if(dot(N,V)<0.)N=-N; float F=.04+.96*pow(1.-max(dot(N,V),0.),5.); F*=.8;
-  vec3 c=env(reflect(-V,N),.03); float s=pow(max(dot(reflect(-V,N),uSun),0.),1500.)*uSunOn; c+=uSunCol*s*6.;
+  vec3 R=reflect(-V,N), c=env(R,.03);
+  if(dot(uCam.xy,uCam.xy)>1500.){               // seen from outside, the glass mirrors sky and park
+    vec2 q=vec2(atan(R.x,R.y)/(2.*PI)+.5,clamp(asin(clamp(R.z,-1.,1.))/(.5*PI),.004,.998)); vec3 a=textureLod(uSkyD,q,0.).rgb, b=textureLod(uSkyN,q,0.).rgb;
+    c=mix(a*a,b*b,uMix)*3.*mix(.12,1.,smoothstep(-.02,.10,R.z)); }
+  float s=pow(max(dot(reflect(-V,N),uSun),0.),1500.)*uSunOn; c+=uSunCol*s*6.;
   o=vec4(c*F+vec3(.55,.75,.70)*.012, F*.75+uTint+s); }`;
 
 export const DROP_FRAG = /* glsl */`
@@ -240,6 +251,7 @@ void main(){
   vec3 amb=mix(vec3(.036,.052,.058),vec3(.05,.075,.115),uMix);
   for(int i=0;i<S;i++){ vec3 p=uCam+d*(float(i)+j)*st; float den=.0024*(.45+exp(-max(p.z,0.)*.07))*(.5+1.*n3(p*.45+uTime*.03));
     for(int b=0;b<5;b++){ vec3 q=(p-uBlob[b].xyz)/uBlob[b].w; den+=.013*exp(-dot(q,q)); }
+    den*=mix(1.,.10,smoothstep(33.,42.,length(p.xy)));     // the open air outside is clear
     vec4 s=uSunMat*vec4(p,1.); vec3 c=s.xyz*.5+.5; float vis=step(c.z-.0008,texture(uShadow,c.xy).r)*step(p.z,41.);
     float k=den*st; a+=T*k*(uSunCol*vis*ph*1.15*uSunOn+amb); T*=exp(-k); }
   o=vec4(a,T);

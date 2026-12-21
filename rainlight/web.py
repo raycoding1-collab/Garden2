@@ -51,6 +51,9 @@ def species_lods():
             L = plants.library()
         with lod(tp, 1.0):
             L["person"] = landscape.people_library()
+        if not out:         # visitors can stand right under these
+            with lod(0.6, 1.0):
+                L["tree_fern"] = plants.library(only="tree_fern")["tree_fern"]
         with lod(*tt):
             L["tree"] = plants.library(only="tree")["tree"]
         out.append(L)

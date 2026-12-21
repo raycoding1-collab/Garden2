@@ -127,7 +127,7 @@ function buildPlants(buf, man) {
       const mesh = new THREE.Mesh(g, pick(e.name)); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; if (!NO_REFL.has(e.name)) mesh.layers.enable(L_REFL); scene.add(mesh);
       return { mesh, im, d, k, n: 0, tris: src.tris };
     });
-    groups.push({ name: e.name, n, M, C, day: new Uint32Array(buf, e.day, n), night: new Uint32Array(buf, e.night, n), lods, near: Math.max(.3, Math.sqrt(lods[1].tris / 12000)), mid: Math.max(.07, Math.sqrt(lods[2].tris / 12000)) });      // about one triangle per 24 pixels
+    groups.push({ name: e.name, n, M, C, day: new Uint32Array(buf, e.day, n), night: new Uint32Array(buf, e.night, n), lods, near: Math.min(.38, Math.max(.3, Math.sqrt(lods[1].tris / 12000))), mid: Math.max(.07, Math.sqrt(lods[2].tris / 12000)) });      // about one triangle per 24 pixels
   }
 }
 const _f = new THREE.Frustum(), _f2 = new THREE.Frustum(), _s = new THREE.Sphere(), _m = new THREE.Matrix4();
@@ -307,7 +307,7 @@ function setMix(v) { U.uMix.value = v; U.uSunOn.value = Math.max(0, 1 - v * 1.6)
 function ui(man) {
   const N = { '01_rainlight': 'Arrival', '03_calyx_vortex': 'Under the Calyx', '05_skywalk': 'Skywalk', '02_canopy_terrace': 'Canopy terrace', '07_crown_level': 'Crown level', '04_falls': 'Strata Falls', '06_lotus_water': 'Water level', '08_exterior': 'Outside' };
   VIEWS = Object.entries(N).filter(([k]) => man.cams[k]).map(([k, n]) => ({ id: k, name: n, ...man.cams[k], out: k === '08_exterior' }));
-  for (const v of VIEWS) if (v.id === '06_lotus_water') { v.loc = [v.loc[0], v.loc[1], 1.05]; v.lens = 22; }
+  for (const v of VIEWS) if (v.id === '06_lotus_water') { v.loc = [-4.2, -10.4, 1.05]; v.lens = 21; }
   $('#views').innerHTML = VIEWS.map(v => `<button data-id="${v.id}">${v.name}</button>`).join('');
   $('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { nav.tour = false; syncTour(); flyTo(VIEWS.find(v => v.id === b.dataset.id)); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' }); } });
   const vs = $('#views'), more = () => { vs.classList.toggle('more', vs.scrollLeft + vs.clientWidth < vs.scrollWidth - 8); }; vs.addEventListener('scroll', more, { passive: true }); new ResizeObserver(more).observe(vs); document.fonts?.ready.then(more);
