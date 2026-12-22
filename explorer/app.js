@@ -333,7 +333,7 @@ function placeSpots() {
 }
 
 // ------------------------------------------------------------------ frame
-const last = { p: new V3(1e9), y: 0, t: 0, f: 0 }; const shot = params.has('shot');
+const last = { p: new V3(1e9), y: 0, t: 0, f: 0 }; const shot = params.has('shot'); let outRT = null;
 function frame() {
   const u = U; u.uCam.value.copy(cam.position);
   const WZ = -.32; let refl = Q.refl && cam.position.z > WZ && cam.position.z < 34;
@@ -353,7 +353,7 @@ function frame() {
   pShaft.u.uDepth.value = rtS.depthTexture; pShaft.u.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); draw(pShaft, rtV);
   let src = rtS; chain.forEach((r, i) => { pDown.u.t.value = src.texture; pDown.u.px.value.set(1 / src.width, 1 / src.height); pDown.u.thr.value = i ? 0 : (1.6 - .4 * u.uMix.value); draw(pDown, r); src = r; });
   let up = chain[5]; for (let i = 4; i >= 0; i--) { pUp.u.t.value = up.texture; pUp.u.b.value = chain[i].texture; pUp.u.px.value.set(1 / up.width, 1 / up.height); draw(pUp, ups[i]); up = ups[i]; }
-  pFinal.u.uScene.value = rtS.texture; pFinal.u.uShaft.value = rtV.texture; pFinal.u.uBloom.value = up.texture; draw(pFinal, null);
+  pFinal.u.uScene.value = rtS.texture; pFinal.u.uShaft.value = rtV.texture; pFinal.u.uBloom.value = up.texture; draw(pFinal, outRT);
 }
 let slow = 0, ok = 0;
 function loop(ms) {
@@ -375,7 +375,7 @@ async function main() {
   const v0 = VIEWS.find(v => v.id === params.get('view')) || VIEWS[0]; nav.pos.set(...v0.loc); [nav.yaw, nav.pitch] = look(new V3(...v0.loc), new V3(...v0.tgt)); nav.lens = v0.lens; $(`#views button[data-id="${v0.id}"]`)?.setAttribute('aria-current', 'true');
   resize(); setMix(+(params.get('t') || 0)); step(0); mirror.updateMatrixWorld(); bakeShadow(U.uSun.value); dirty = true;
   addEventListener('resize', resize); input(); prog(1);
-  if (shot) { U.uTime.value = 12; step(0); frame(); await new Promise(r => setTimeout(r, 50)); frame(); renderer.getContext().finish(); document.body.classList.add('ready'); placeSpots(); window.__rl = { groups, nav, renderer, stats }; window.__ready = { ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; window.__go = (id, t) => { const v = VIEWS.find(x => x.id === id); nav.pos.set(...v.loc); [nav.yaw, nav.pitch] = look(new V3(...v.loc), new V3(...v.tgt)); nav.lens = v.lens; applyLens(); setMix(t); dirty = true; step(0); frame(); renderer.getContext().finish(); placeSpots(); return renderer.info.render.triangles; }; return; }
+  if (shot) { U.uTime.value = 12; step(0); frame(); await new Promise(r => setTimeout(r, 50)); frame(); renderer.getContext().finish(); document.body.classList.add('ready'); placeSpots(); window.__rl = { groups, nav, renderer, stats, THREE, G, Q, U, cam, look, pass, draw, applyLens, setMix, step, bakeShadow, frame: rt => { outRT = rt || null; dirty = true; frame(); outRT = null; } }; window.__ready = { ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; window.__go = (id, t) => { const v = VIEWS.find(x => x.id === id); nav.pos.set(...v.loc); [nav.yaw, nav.pitch] = look(new V3(...v.loc), new V3(...v.tgt)); nav.lens = v.lens; applyLens(); setMix(t); dirty = true; step(0); frame(); renderer.getContext().finish(); placeSpots(); return renderer.info.render.triangles; }; return; }
   requestAnimationFrame(t => { last.t = t / 1000; loop(t); document.body.classList.add('ready'); });
 }
 main().catch(e => { console.error(e); window.noModel(); });
