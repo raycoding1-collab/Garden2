@@ -6,6 +6,8 @@ It was inspired by the idea of Muguang Forest in Chongqing (a full-height indoor
 
 ![Arrival, daylight](renders/01_rainlight_d.jpg)
 
+**Watch the film:** [`film/rainlight_4k.mp4`](film/rainlight_4k.mp4) (51 seconds, 3840 x 2160, 24 fps, with sound)
+
 ## What is in the design
 
 | Part | Idea |
@@ -24,6 +26,7 @@ Planting: 21 procedural species in several variants each, about 17,000 individua
 
 ## What is in this folder
 
+- `film/`: the finished film, its shot list, its soundtrack generator and the scripts that render and edit it
 - `renders/`: 3840 x 2160 path-traced images, daylight and blue hour
 - `rainlight.blend`: the finished Blender scene (Blender 5.x, Cycles), with eight composed cameras. The collection `Lighting - blue hour` holds the evening rig
 - `rainlight.glb`: a portable copy for any 3D program (6 million triangles, simplified materials, plants stored as shared copies)
@@ -54,6 +57,14 @@ for s in orient day night env_day env_night sky_day sky_night; do python export_
 python export_web.py bake.npz pack explorer/data                 # model for the explorer
 python export_glb.py rainlight.glb                                # portable copy
 python gallery.py FOLDER_WITH_PNGS                               # renders/ and the gallery in the explorer
+```
+
+The film uses the explorer's real-time renderer, one 4K frame at a time, averaging two to four moments per frame (needs Node, Playwright and ffmpeg; about three hours on four CPU cores without a GPU):
+
+```bash
+for k in 0 1 2 3; do node film/render.js frames 3840 2160 --part $k/4 & done; wait   # finished frames are skipped, so it can be resumed
+python film/score.py score.wav
+python film/encode.py frames score.wav film/rainlight_4k.mp4
 ```
 
 Cameras: `01_rainlight`, `02_canopy_terrace`, `03_calyx_vortex`, `04_falls`, `05_skywalk`, `06_lotus_water`, `07_crown_level`, `08_exterior`.
