@@ -26,6 +26,8 @@ chain.append(f"[{last}]fade=t=in:st=0:d=1.2,fade=t=out:st={total - 1.6}:d=1.6[v]
 chain.append(f"[{len(film['shots'])}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]")
 cmd += ["-i", a.score, "-filter_complex", ";".join(chain), "-map", "[v]", "-map", "[a]", "-t", str(total), "-c:v", "libx265" if a.hevc else "libx264", "-preset", a.preset, "-tag:v", "hvc1" if a.hevc else "avc1", "-pix_fmt", "yuv420p",
         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "256k"]
+if a.width <= 1920 and not a.hevc:
+    cmd += ["-level", "4.1", "-refs", "4"]                    # what older TVs and phones decode in hardware
 end = ["-movflags", "+faststart", a.out]
 if a.mbps:
     rate = ["-b:v", f"{a.mbps}M", "-maxrate", f"{a.mbps * 1.8}M", "-bufsize", f"{a.mbps * 3}M"]
