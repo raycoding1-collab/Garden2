@@ -33,7 +33,7 @@ for i, (a, notes) in enumerate(CH):
                 p = 2 * np.pi * f * (t + vib / 5) + ph
                 v += np.sin(p) + .32 * np.sin(2 * p + ph) + .14 * np.sin(3 * p) + .05 * np.sin(4 * p)
             pan = .5 + .42 * np.sin(j * 1.9 + i) * (1 if side else -1)
-            mix[:, side] += v * env * pan * (.052 if m < 45 else .030) * (1 + .15 * np.sin(2 * np.pi * .09 * t + j))
+            mix[:, side] += v * env * pan * (.026 if m < 36 else .044 if m < 45 else .030) * (1 + .15 * np.sin(2 * np.pi * .09 * t + j))
 pad = np.stack([lp(mix[:, s], 2600) for s in (0, 1)], 1) * ramp([(0, 0), (3, .8), (16, .9), (31, 1), (38, 1.1), (44, 1.35), (48, 1.1), (T, 0)])[:, None]
 
 # bells: a slow line that opens up in the middle of the film
@@ -64,8 +64,9 @@ m = int(SR * 3.8); q = np.arange(m) / SR; out = []
 for s in (0, 1):                                          # a large, soft hall
     ir = lp(rng.normal(size=m), 5200) * np.exp(-q * 1.75) * np.clip(q / .02, 0, 1); ir /= np.sqrt((ir ** 2).sum())
     out.append(fftconvolve(wet[:, s], ir)[:n])
-x = pad + bells * .8 + np.stack(out, 1) * .55 + wash * .021 + roar * .022 + drops * .012
+x = pad + bells * .8 + np.stack(out, 1) * .55 + wash * .040 + roar * .026 + drops * .012
 x = np.stack([sosfiltfilt(butter(2, 32, "high", fs=SR, output="sos"), x[:, s]) for s in (0, 1)], 1)
+x = .84 * x + .36 * x[:, ::-1]                            # keep a firm centre
 x *= (np.clip(t / 1.2, 0, 1) * np.clip((T - t) / 2.6, 0, 1) ** 1.5)[:, None]
 x = np.tanh(x / np.abs(x).max() * 1.25) / np.tanh(1.25) * .84
 wavfile.write(sys.argv[1], SR, (x * 32767).astype(np.int16))
