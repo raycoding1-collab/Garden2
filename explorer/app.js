@@ -52,7 +52,7 @@ cam.up.set(0, 0, 1);
 scene.matrixWorldAutoUpdate = false;
 
 const U = {
-  uTime: { value: 0 }, uMix: { value: 0 }, uDayMax: { value: 12 }, uNightMax: { value: 12 }, uSunOn: { value: 1 }, uLod: { value: 0 },
+  uTime: { value: 0 }, uMix: { value: 0 }, uDayMax: { value: 12 }, uNightMax: { value: 12 }, uSunOn: { value: 1 }, uLod: { value: 0 }, uJit: { value: 0 },
   uCam: { value: new V3() }, uSun: { value: new V3() }, uSunCol: { value: new V3(18, 15.66, 12.6) }, uSunMat: { value: new THREE.Matrix4() },
   uShadow: { value: null }, uEnv: { value: null }, uSkyD: { value: null }, uSkyN: { value: null }, uNoise: { value: null },
   uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: Q.refl }, uPx: { value: 800 },
@@ -144,9 +144,11 @@ function binInstances(force) {       // per instance frustum culling + level of 
       if (!force) {
         _s.center.set(x, y, z); _s.radius = r * 1.5;
         if (!_f.intersectsSphere(_s) && !(Q.refl && _f2.intersectsSphere(_s))) continue;
-        const c = r * k / Math.max(Math.hypot(x - cx, y - cy, z - cz) - r * .6, .3);
-        if (c < .009) continue;
-        lv = c > g.near ? 0 : c > g.mid ? 1 : 2;
+        if (g.fix) { lv = g.fix[i]; if (lv > 2) continue; } else {     // the film decides once per shot
+          const c = r * k / Math.max(Math.hypot(x - cx, y - cy, z - cz) - r * .6, .3);
+          if (c < .009) continue;
+          lv = c > g.near ? 0 : c > g.mid ? 1 : 2;
+        }
       } else if (g.name === 'tree' && Math.hypot(x, y) < 42) lv = 1;
       const l = g.lods[lv], j = l.n++;
       l.im.array.set(g.M.subarray(i * 16, i * 16 + 16), j * 16);
@@ -347,13 +349,22 @@ function frame() {
   }
   if (dirty || last.p.distanceTo(cam.position) > .35 || Math.abs(last.y - nav.yaw * 3 - nav.pitch * 5) > .05) { binInstances(); last.p.copy(cam.position); last.y = nav.yaw * 3 + nav.pitch * 5; dirty = false; }
   renderer.info.reset(); renderer.setClearColor(0, 1);
-  if (refl) { mirror.layers.set(L_REFL); u.uCam.value.copy(mirror.position); renderer.setRenderTarget(rtR); renderer.clear(); renderer.render(scene, mirror); u.uCam.value.copy(cam.position); }
+  if (refl) { mirror.layers.set(L_REFL); u.uCam.value.copy(mirror.position); renderer.setRenderTarget(rtR); renderer.clear(); if (Q.pre) prepass(mirror, L_REFL); renderer.render(scene, mirror); u.uCam.value.copy(cam.position); }
   u.uReflOn.value = refl ? 1 : 0; u.uRefl.value = rtR.texture;
-  cam.layers.enableAll(); renderer.setRenderTarget(rtS); renderer.clear(); renderer.render(scene, cam);
+  cam.layers.enableAll(); renderer.setRenderTarget(rtS); renderer.clear(); if (Q.pre) { prepass(cam, L_MAIN); cam.layers.enableAll(); } renderer.render(scene, cam);
   pShaft.u.uDepth.value = rtS.depthTexture; pShaft.u.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); draw(pShaft, rtV);
   let src = rtS; chain.forEach((r, i) => { pDown.u.t.value = src.texture; pDown.u.px.value.set(1 / src.width, 1 / src.height); pDown.u.thr.value = i ? 0 : (1.6 - .4 * u.uMix.value); draw(pDown, r); src = r; });
   let up = chain[5]; for (let i = 4; i >= 0; i--) { pUp.u.t.value = up.texture; pUp.u.b.value = chain[i].texture; pUp.u.px.value.set(1 / up.width, 1 / up.height); draw(pUp, ups[i]); up = ups[i]; }
   pFinal.u.uScene.value = rtS.texture; pFinal.u.uShaft.value = rtV.texture; pFinal.u.uBloom.value = up.texture; draw(pFinal, outRT);
+}
+// depth first: hidden leaves are then never shaded (used for the film, where every pixel is costly)
+let depthOf;
+function prepass(camera, layer) {
+  depthOf ||= new Map(); const keep = [];
+  const off = []; scene.traverse(x => { if (!(x.isMesh || x.isPoints) || !x.visible) return; if (!x.layers.isEnabled(L_MAIN)) { off.push(x); x.visible = false; return; }
+    const d = x.material.defines, k = (d.INST ? 'i' : 's') + (d.WIND ? 'w' : ''); if (!depthOf.has(k)) { const m = mat(G.VERT, G.SHADOW_FRAG, { d: { ...(d.INST && { INST: 1 }), ...(d.WIND && { WIND: 1 }) } }); m.colorWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2; depthOf.set(k, m); }
+    keep.push([x, x.material]); x.material = depthOf.get(k); });
+  camera.layers.set(layer); renderer.render(scene, camera); for (const [x, m] of keep) x.material = m; for (const x of off) x.visible = true;
 }
 let slow = 0, ok = 0;
 function loop(ms) {
