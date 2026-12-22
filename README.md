@@ -6,7 +6,7 @@ It was inspired by the idea of Muguang Forest in Chongqing (a full-height indoor
 
 ![Arrival, daylight](renders/01_rainlight_d.jpg)
 
-**Watch the film:** [`film/rainlight_4k.mp4`](film/rainlight_4k.mp4) (51 seconds, 3840 x 2160, 24 fps, with sound)
+**Watch the film:** [`film/rainlight_4k.mp4`](film/rainlight_4k.mp4) (51 seconds, 3840 x 2160, 24 fps, with sound). If your device can't play it, use the [1080p copy](film/rainlight_1080p.mp4).
 
 ## What is in the design
 
@@ -64,7 +64,8 @@ The film uses the explorer's real-time renderer, one 4K frame at a time, averagi
 ```bash
 for k in 0 1 2 3; do node film/render.js frames 3840 2160 --part $k/4 & done; wait   # finished frames are skipped, so it can be resumed
 python film/score.py score.wav
-python film/encode.py frames score.wav film/rainlight_4k.mp4
+python film/encode.py frames score.wav film/rainlight_4k.mp4 --hevc --mbps 15              # HEVC
+python film/encode.py frames score.wav film/rainlight_1080p.mp4 --width 1920 --mbps 13.5     # H.264
 ```
 
 Cameras: `01_rainlight`, `02_canopy_terrace`, `03_calyx_vortex`, `04_falls`, `05_skywalk`, `06_lotus_water`, `07_crown_level`, `08_exterior`.
