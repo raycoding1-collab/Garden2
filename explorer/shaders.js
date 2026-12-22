@@ -37,10 +37,10 @@ float sunVis(vec3 w, vec2 fc){
   // the sun is 0.8 degrees wide: the further the blocker, the softer the edge (1 texel is about 2.2 cm)
   float a = (ign(fc)+uJit)*6.283, px = 1./float(textureSize(uShadow,0).x), gap = 0., hit = 0., v = 0.; vec2 r = vec2(cos(a), sin(a))*5.*px;
   for(int i=0;i<4;i++){ float d = c.z-texture(uShadow, c.xy+r).r; if(d>.0011){ gap += d; hit += 1.; } r = vec2(-r.y, r.x)*.86; }
-  if(hit < .5) return 1.;
+  if(hit < .5) return uSunOn;
   float wide = clamp(gap/hit*80., .9, 7.), bias = .0006+wide*.00009; wide *= px;
   for(int i=0;i<TAPS;i++){ float q = sqrt((float(i)+.5)/float(TAPS)), h = a+float(i)*2.39996; v += step(c.z-bias, texture(uShadow, c.xy+vec2(cos(h),sin(h))*q*wide).r); }
-  return v/float(TAPS);
+  return uSunOn*v/float(TAPS);     // fades with the setting sun
 }
 float ggx(float nh, float a){ float a2=a*a, d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
 vec3 shade(vec3 base, vec3 N, vec3 V, vec3 P, float rough, float metal, float spec, vec3 bake, float vis){
@@ -185,7 +185,7 @@ void main(){
   if(uReflOn>.5){ vec4 c=uReflMat*vec4(vP+vec3(N.xy*min(far*.25,3.5),0.),1.); vec3 pr=texture(uRefl,c.xy/c.w).rgb; refl=pr; }
   float vis=sunVis(vP+vec3(0.,0.,.05),gl_FragCoord.xy);
   vec3 H=normalize(uSun+V); float s=pow(max(dot(N,H),0.),900.)*60.;
-  vec3 body=mix(vec3(.010,.030,.022),vec3(.012,.055,.055),uMix)*(1.+3.*vis*uSunOn)*mix(1.,.4,smoothstep(30.,36.,length(p)));
+  vec3 body=mix(vec3(.010,.030,.022),vec3(.012,.055,.055),uMix)*(1.+3.*vis)*mix(1.,.4,smoothstep(30.,36.,length(p)));
   body+=vec3(.010,.085,.082)*uMix*(.35+.65*nz(p*.03).x)*smoothstep(36.,30.,length(p));     // lagoon lights
   o=vec4(body*(1.-F)+refl*F+uSunCol*vis*s*F, mix(.86,1.,F));
 }`;
@@ -244,13 +244,15 @@ void main(){
 
 export const MIST_VERT = /* glsl */`
 ${COMMON}
-in vec3 position; in vec4 seed; uniform mat4 viewMatrix, projectionMatrix; uniform float uPx; out float vA; out float vS;
-void main(){ float t=fract(uTime*seed.w*.06+seed.x); vec3 p=position+vec3((seed.y-.5)*3.2*t,(seed.z-.5)*3.2*t,t*2.6*seed.w);
-  vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; gl_PointSize=min(uPx*(1.6+3.4*t)/max(-v.z,.5),700.); vA=sin(t*3.1416)*smoothstep(1.,4.5,-v.z); vS=seed.x*6.28; }`;
+in vec2 corner; in vec3 spot; in vec4 seed; uniform mat4 viewMatrix, projectionMatrix; out vec2 vC; out float vA; out float vS; out float vD;
+void main(){ float t=fract(uTime*seed.w*.06+seed.x); vec3 p=spot+vec3((seed.y-.5)*3.2*t,(seed.z-.5)*3.2*t,t*2.6*seed.w);
+  vec4 v=viewMatrix*vec4(p,1.); v.xy+=corner*(1.8+3.7*t); vC=corner; gl_Position=projectionMatrix*v; vA=sin(t*3.1416)*smoothstep(1.,4.5,-v.z); vS=seed.x*6.28; vD=-v.z; }`;
 export const MIST_FRAG = /* glsl */`
 ${COMMON}
-in float vA; in float vS; layout(location=0) out vec4 o;
-void main(){ vec2 p=gl_PointCoord-.5; float r=length(p)*2.; float n=nz(p*.09+vS).x; o=vec4(mix(vec3(1.0,1.02,1.0),vec3(.45,.62,.75),uMix),pow(max(1.-r,0.),1.6)*vA*.075*(.4+1.2*n)); }`;
+in vec2 vC; in float vA; in float vS; in float vD; uniform sampler2D uDepth; uniform mat4 projectionMatrix; layout(location=0) out vec4 o;
+void main(){ vec2 p=vC; float r=length(p)*2.; float n=nz(p*.09+vS).x;
+  float z=texture(uDepth,gl_FragCoord.xy/vec2(textureSize(uDepth,0))).r*2.-1., behind=projectionMatrix[3][2]/(z+projectionMatrix[2][2])-vD;     // metres of air behind the puff
+  o=vec4(mix(vec3(1.0,1.02,1.0),vec3(.45,.62,.75),uMix),pow(max(1.-r,0.),1.6)*vA*.075*(.4+1.2*n)*smoothstep(-.3,1.4,behind)); }`;
 
 // ---------------------------------------------------------------- post
 export const FSQ = `precision highp float; in vec3 position; out vec2 v; void main(){ v=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -278,14 +280,14 @@ export const UP_FRAG = `precision highp float; uniform sampler2D t, b; uniform v
 void main(){ vec3 c=vec3(0.); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++) c+=texture(t,v+vec2(x,y)*px*1.2).rgb*(x==0?2.:1.)*(y==0?2.:1.); o=vec4(c/16.*.85+texture(b,v).rgb,1.); }`;
 
 export const FINAL_FRAG = /* glsl */`
-precision highp float; uniform sampler2D uScene, uShaft, uBloom; uniform float uExp, uMix, uTime; uniform vec2 uRes; in vec2 v; out vec4 o;
+precision highp float; uniform sampler2D uScene, uShaft, uMist, uBloom; uniform float uExp, uMix, uTime; uniform vec2 uRes; in vec2 v; out vec4 o;
 const mat3 I=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
 const mat3 O=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);
 vec3 agx(vec3 x){ x=I*max(x,1e-10); x=clamp((log2(x)+12.47393)/16.500069,0.,1.); x=clamp(.606+(x-.606)*1.16,0.,1.); vec3 a=x*x,b=a*a;
   vec3 y=15.5*b*a-40.14*b*x+31.96*b-6.868*a*x+.4298*a+.1191*x-.00232; y=pow(max(y,0.),vec3(1.04)); float l=dot(y,vec3(.2126,.7152,.0722)); y=l+(y-l)*1.22; return clamp(O*y,0.,1.); }
 void main(){
   vec4 s=vec4(0.); vec2 px=2./uRes; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++) s+=texture(uShaft,v+vec2(x,y)*px*1.5); s/=9.;
-  vec3 c=texture(uScene,v).rgb*s.a+s.rgb; c+=texture(uBloom,v).rgb*mix(.055,.075,uMix);
+  vec4 m=texture(uMist,v); vec3 c=texture(uScene,v).rgb*s.a+s.rgb; c=c*m.a+m.rgb; c+=texture(uBloom,v).rgb*mix(.055,.075,uMix);
   c=agx(c*uExp); vec2 q=v*2.-1.; c*=1.-.13*pow(q.x*q.x*.8+q.y*q.y*.6,1.5); float l=dot(c,vec3(.2126,.7152,.0722));
   c+=pow(1.-l,3.)*vec3(-.006,.002,.008)+l*l*vec3(.012,.004,-.014);
   c+=(fract(52.98*fract(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(.0671,.00584))))-.5)/160.;

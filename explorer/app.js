@@ -55,7 +55,7 @@ const U = {
   uTime: { value: 0 }, uMix: { value: 0 }, uDayMax: { value: 12 }, uNightMax: { value: 12 }, uSunOn: { value: 1 }, uLod: { value: 0 }, uJit: { value: 0 },
   uCam: { value: new V3() }, uSun: { value: new V3() }, uSunCol: { value: new V3(18, 15.66, 12.6) }, uSunMat: { value: new THREE.Matrix4() },
   uShadow: { value: null }, uEnv: { value: null }, uSkyD: { value: null }, uSkyN: { value: null }, uNoise: { value: null },
-  uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: Q.refl }, uPx: { value: 800 },
+  uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: Q.refl },
   uImpact: { value: [[-17.9, 10.2, 1], [-16, 13.5, .4], [-22.5, 7.9, .4], [0, 0, .5]].map(a => new THREE.Vector4(a[0], a[1], a[2], 0)) }
 };
 const own = o => ({ ...U, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }])) });
@@ -191,9 +191,14 @@ function buildStatic(buf, man) {
   const drops = new THREE.Mesh(ig, mat(fake(G.VERT), G.DROP_FRAG, { d: { INST: 1 } })); drops.frustumCulled = false; drops.layers.set(L_GLASS); scene.add(drops);
   // mist at the foot of the falls
   const pts = [], sd = [], spots = [[-17.9, 10.2, -.2, 34], [-21.4, 12.3, 8.5, 22], [-16, 13.5, -.2, 9], [-22.5, 7.9, -.2, 9]];
-  for (const [x, y, z, k] of spots) for (let i = 0; i < k; i++) { const a = Math.random() * 6.28, r = Math.random() * 2.6; pts.push(x + Math.cos(a) * r, y + Math.sin(a) * r, z); sd.push(Math.random(), Math.random(), Math.random(), .6 + Math.random()); }
-  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); pg.setAttribute('seed', new THREE.Float32BufferAttribute(sd, 4));
-  const mist = new THREE.Points(pg, soft(mat(G.MIST_VERT, G.MIST_FRAG))); mist.frustumCulled = false; mist.layers.set(L_NOSHADOW); mist.renderOrder = 6; scene.add(mist);
+  let sr = 7; const rnd = () => (sr = (sr * 16807) % 2147483647) / 2147483647;      // the same mist every time
+  for (let i = 0; i < 9; i++) rnd();
+  for (const [x, y, z, k] of spots) for (let i = 0; i < k; i++) { const a = rnd() * 6.28, r = rnd() * 2.6; pts.push(x + Math.cos(a) * r, y + Math.sin(a) * r, z); sd.push(rnd(), rnd(), rnd(), .6 + rnd()); }
+  const pg = new THREE.InstancedBufferGeometry(); pg.setAttribute('corner', new THREE.Float32BufferAttribute([-.5, -.5, .5, -.5, .5, .5, -.5, .5], 2)); pg.setIndex([0, 1, 2, 0, 2, 3]); pg.instanceCount = pts.length / 3;
+  pg.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(pts), 3)); pg.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(sd), 4));
+  // a layer of its own (rgb = added light, a = how much of the scene is left), drawn once the scene's depth is known
+  const mm = mat(G.MIST_VERT, G.MIST_FRAG); mm.uniforms.uDepth = pShaft.u.uDepth; Object.assign(mm, { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  const mist = new THREE.Mesh(pg, mm); mist.frustumCulled = false; misty.add(mist);
 }
 
 // ------------------------------------------------------------------ passes
@@ -201,21 +206,22 @@ const fsCam = new THREE.Camera(), tri = new THREE.BufferGeometry(); tri.setAttri
 const pass = (fs, u) => { const m = new THREE.Mesh(tri, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: G.FSQ, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); return { s, u }; };
 const draw = (p, t) => { renderer.setRenderTarget(t); renderer.render(p.s, fsCam); };
 const HF = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false };
-let rtS, rtV, rtR, chain = [], ups = [], W = 0, H = 0;
+let rtS, rtV, rtR, rtM, chain = [], ups = [], W = 0, H = 0;
 const mirror = new THREE.PerspectiveCamera();
 const pShaft = pass(G.SHAFT_FRAG, { ...U, uDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uBlob: { value: [[-18, 10.4, .8, 3.8], [-21.4, 12.4, 9.4, 2.5], [-22.3, 8, 1, 2.6], [-16, 13.6, 1, 2.6], [0, 0, .6, 3]].map(a => new THREE.Vector4(...a)) } });
+const misty = new THREE.Scene();
 const pDown = pass(G.DOWN_FRAG, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0 } });
 const pUp = pass(G.UP_FRAG, { t: { value: null }, b: { value: null }, px: { value: new THREE.Vector2() } });
-const pFinal = pass(G.FINAL_FRAG, { uScene: { value: null }, uShaft: { value: null }, uBloom: { value: null }, uExp: { value: 1 }, uMix: U.uMix, uTime: U.uTime, uRes: { value: new THREE.Vector2() } });
+const pFinal = pass(G.FINAL_FRAG, { uScene: { value: null }, uShaft: { value: null }, uMist: { value: null }, uBloom: { value: null }, uExp: { value: 1 }, uMix: U.uMix, uTime: U.uTime, uRes: { value: new THREE.Vector2() } });
 
 function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, phone ? 1.6 : 2) * Q.scale;
   renderer.setPixelRatio(1); renderer.setSize(Math.round(w * pr), Math.round(h * pr), false); W = Math.round(w * pr); H = Math.round(h * pr);
-  for (const r of [rtS, rtV, rtR, ...chain, ...ups]) r?.dispose();
+  for (const r of [rtS, rtV, rtR, rtM, ...chain, ...ups]) r?.dispose();
   rtS = new THREE.WebGLRenderTarget(W, H, { ...HF, depthBuffer: true, samples: Q.msaa }); rtS.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
-  rtV = new THREE.WebGLRenderTarget(W >> 1, H >> 1, HF); rtR = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { ...HF, depthBuffer: true });
+  rtM = new THREE.WebGLRenderTarget(W, H, HF); rtV = new THREE.WebGLRenderTarget(W >> 1, H >> 1, HF); rtR = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { ...HF, depthBuffer: true });
   chain = []; ups = []; for (let i = 0; i < 6; i++) { const a = Math.max(W >> (i + 1), 2), b = Math.max(H >> (i + 1), 2); chain.push(new THREE.WebGLRenderTarget(a, b, HF)); ups.push(new THREE.WebGLRenderTarget(a, b, HF)); }
-  cam.aspect = w / h; applyLens(); U.uPx.value = H;
+  cam.aspect = w / h; applyLens();
   pFinal.u.uRes.value.set(W, H); dirty = true;
 }
 function applyLens() {
@@ -353,6 +359,7 @@ function frame() {
   u.uReflOn.value = refl ? 1 : 0; u.uRefl.value = rtR.texture;
   cam.layers.enableAll(); renderer.setRenderTarget(rtS); renderer.clear(); if (Q.pre) { prepass(cam, L_MAIN); cam.layers.enableAll(); } renderer.render(scene, cam);
   pShaft.u.uDepth.value = rtS.depthTexture; pShaft.u.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); draw(pShaft, rtV);
+  renderer.setRenderTarget(rtM); renderer.clear(); renderer.render(misty, cam); pFinal.u.uMist.value = rtM.texture;
   let src = rtS; chain.forEach((r, i) => { pDown.u.t.value = src.texture; pDown.u.px.value.set(1 / src.width, 1 / src.height); pDown.u.thr.value = i ? 0 : (1.6 - .4 * u.uMix.value); draw(pDown, r); src = r; });
   let up = chain[5]; for (let i = 4; i >= 0; i--) { pUp.u.t.value = up.texture; pUp.u.b.value = chain[i].texture; pUp.u.px.value.set(1 / up.width, 1 / up.height); draw(pUp, ups[i]); up = ups[i]; }
   pFinal.u.uScene.value = rtS.texture; pFinal.u.uShaft.value = rtV.texture; pFinal.u.uBloom.value = up.texture; draw(pFinal, outRT);
